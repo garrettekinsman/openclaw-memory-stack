@@ -1,12 +1,8 @@
 # Keep directory structure but ignore actual memory content
-memory/daily/*
-memory/projects/*
-memory/contacts/*
-memory/decisions/*
-!memory/daily/.gitkeep
-!memory/projects/.gitkeep
-!memory/contacts/.gitkeep
-!memory/decisions/.gitkeep
+memory/daily/*.md
+memory/projects/*.md
+memory/contacts/*.md
+memory/decisions/*.md
 
 # Python
 __pycache__/

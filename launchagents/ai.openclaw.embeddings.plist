@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  LaunchAgent: ai.openclaw.embeddings
+  Purpose: Ensure nomic-embed-text embedding model is available at boot.
+           Pulls from Ollama if missing. Runs once at login (not kept alive).
+
+  SETUP: Replace WORKSPACE_PATH with your actual workspace path, e.g.:
+           /Users/yourname/.openclaw/workspace
+         Or run: sed -i '' 's|WORKSPACE_PATH|'$HOME'/.openclaw/workspace|g' this-file.plist
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>ai.openclaw.embeddings</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>WORKSPACE_PATH/scripts/ensure_embedding_model.sh</string>
+    </array>
+
+    <key>RunAtLoad</key>
+    <true/>
+
+    <key>KeepAlive</key>
+    <false/>
+
+    <key>StandardOutPath</key>
+    <string>WORKSPACE_PATH/../logs/embeddings-boot.log</string>
+
+    <key>StandardErrorPath</key>
+    <string>WORKSPACE_PATH/../logs/embeddings-boot.log</string>
+</dict>
+</plist>

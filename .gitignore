@@ -1,0 +1,41 @@
+# Keep directory structure but ignore actual memory content
+memory/daily/*
+memory/projects/*
+memory/contacts/*
+memory/decisions/*
+!memory/daily/.gitkeep
+!memory/projects/.gitkeep
+!memory/contacts/.gitkeep
+!memory/decisions/.gitkeep
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+venv/
+.venv/
+*.egg-info/
+
+# macOS
+.DS_Store
+
+# Logs
+*.log
+logs/
+
+# OpenClaw generated
+*.db
+*.sqlite
+*.sqlite3
+
+# Secrets (never commit these)
+*.json
+*.env
+.env*
+*config*.json
+*credentials*
+*secrets*
+*token*
+*api_key*
+*.pem
+*.key

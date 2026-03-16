@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  LaunchAgent: ai.openclaw.contextgraph  (TEMPLATE)
+  Purpose: Run the contextgraph FastAPI server at boot.
+           Required if you've deployed the contextgraph OpenClaw plugin.
+
+  SETUP:
+    1. Clone contextgraph: https://github.com/rdevaul/contextgraph
+       into CONTEXTGRAPH_PATH (e.g. ~/.openclaw/workspace/projects/contextgraph-engine)
+    2. Create a venv inside that directory and install deps:
+         cd CONTEXTGRAPH_PATH && python3 -m venv venv
+         venv/bin/pip install -r requirements.txt -r api/requirements.txt deap
+    3. Replace CONTEXTGRAPH_PATH in this file with the real path
+    4. Copy to ~/Library/LaunchAgents/ and load it
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>ai.openclaw.contextgraph</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>CONTEXTGRAPH_PATH/venv/bin/uvicorn</string>
+        <string>api.server:app</string>
+        <string>--host</string>
+        <string>127.0.0.1</string>
+        <string>--port</string>
+        <string>8300</string>
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>CONTEXTGRAPH_PATH</string>
+
+    <key>StandardOutPath</key>
+    <string>/tmp/openclaw/contextgraph.log</string>
+
+    <key>StandardErrorPath</key>
+    <string>/tmp/openclaw/contextgraph.log</string>
+
+    <key>KeepAlive</key>
+    <true/>
+
+    <key>RunAtLoad</key>
+    <true/>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PYTHONUNBUFFERED</key>
+        <string>1</string>
+    </dict>
+
+    <key>SoftResourceLimits</key>
+    <dict>
+        <key>NumberOfFiles</key>
+        <integer>1024</integer>
+    </dict>
+</dict>
+</plist>

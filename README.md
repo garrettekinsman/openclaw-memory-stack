@@ -1,21 +1,39 @@
 # openclaw-memory-stack
 
-*Vibe coded with [Agent: Gaho](https://github.com/openclaw/openclaw) at the mission control of FAR.*
+*Vibe coded with Agent: Gaho at the mission control of FAR.*
 
 **Semantic memory architecture for [OpenClaw](https://github.com/openclaw/openclaw).**
 
-Replaces MEMORY.md-as-everything with a two-tier structure: raw daily logs + a maintained knowledge base, searchable via local embeddings. No cloud, no API costs, no privacy tradeoffs.
+---
+
+## The Core Idea: Backlinking Memory
+
+Traditional AI memory treats `MEMORY.md` as a monolith — one file that has to contain everything, because retrieval is keyword/grep. The bigger it gets, the more you prune it. You're constantly fighting context limits.
+
+This stack flips that model.
+
+With local embeddings (`nomic-embed-text`, 768-dim, 8192-token context), **every file in `memory/` is searchable by meaning** — not just keywords. That changes the architecture completely:
+
+- `MEMORY.md` becomes a **slim index** — just pointers, under 5KB
+- Detailed context lives in **typed subdirectories** (`daily/`, `projects/`, `contacts/`, `decisions/`)
+- Files **backlink to each other** through semantic proximity — query "what GPU does the cluster use?" and the embedding layer surfaces `projects/local-compute.md` even if it never says "GPU" explicitly
+- Daily logs are **append-only archives**, never curated — the embeddings do the retrieval work
+- Project files are **living docs**, updated in place — one file per project, always current
+
+The result: memory that scales. 500 files, millisecond search, no cloud, no per-query cost, nothing leaves the machine.
+
+See `ARCHITECTURE.md` for full design rationale.
 
 ---
 
-## What This Does
+## What This Repo Provides
 
 - **Two-tier memory structure** — daily logs in `memory/daily/`, living docs in `memory/projects/`, `contacts/`, `decisions/`
 - **Local semantic search** — `nomic-embed-text` via Ollama. 768-dim, 8192-token context, Apache 2.0
 - **Boot resilience** — LaunchAgent ensures the embedding model survives reboots
 - **Health checks** — `memory_health.sh` validates structure + model on every heartbeat
 
-This was designed for macOS + Ollama. The scripts are portable (tested on macOS 15, Ubuntu 24.04).
+Designed for macOS + Ollama. Scripts are portable (tested on macOS 15, Ubuntu 24.04).
 
 ---
 

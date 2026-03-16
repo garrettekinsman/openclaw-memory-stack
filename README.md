@@ -26,6 +26,55 @@ See `ARCHITECTURE.md` for full design rationale.
 
 ---
 
+## Runs on Your Hardware
+
+This is the part that makes it real: the entire embedding pipeline runs on **your local machine**, using Apple Silicon (or any machine running Ollama).
+
+`nomic-embed-text` is a 274MB model — small enough to keep loaded in memory permanently with `keep_alive: -1`. On an M4 Mac Mini, it responds in under 10ms per query. It never unloads between heartbeats. There's no cold start.
+
+What that means in practice:
+- **Zero API cost** for memory search — no tokens, no billing, no rate limits
+- **Zero latency penalty** — local inference is faster than a round-trip to any cloud API
+- **Zero privacy exposure** — your memory files, your hardware, your network
+- **Works offline** — the agent's long-term memory functions completely air-gapped
+
+The LaunchAgent included in this repo ensures the model survives reboots and is warm before OpenClaw starts. It's the difference between "semantic memory" and "semantic memory that actually works every morning."
+
+---
+
+## Native OpenClaw Integration
+
+This stack is built to slot directly into OpenClaw's memory layer — no plugins, no wrappers.
+
+OpenClaw's `memory_search` tool routes to whatever `memorySearch` provider is configured. Point it at your local Ollama instance and the two-tier directory structure, and it just works:
+
+```json
+{
+  "memorySearch": {
+    "provider": "ollama",
+    "model": "nomic-embed-text:latest",
+    "remote": { "baseUrl": "http://127.0.0.1:11434" }
+  }
+}
+```
+
+From that point on, every `memory_search` call the agent makes — for recall, for context, for decisions — hits the local model. The agent wakes up each session with full semantic access to everything it has ever written down.
+
+---
+
+## ContextGraph: The Graph Layer
+
+For conversation-level context (not just memory files, but the *graph of interactions* — what was said, when, what connected to what), this stack pairs with [contextgraph](https://github.com/rdevaul/contextgraph) by Rich DeVaul.
+
+ContextGraph is an OpenClaw plugin that builds a semantic graph of your conversation history. Where this stack handles *what the agent remembers*, contextgraph handles *how conversations connect*. Together they give the agent two complementary views:
+
+- **This stack:** "What do I know about X?" → searches `memory/` files by embedding
+- **ContextGraph:** "What have we talked about near X?" → traverses the interaction graph
+
+Setup notes from our deployment are in the `Optional: ContextGraph Plugin` section below.
+
+---
+
 ## What This Repo Provides
 
 - **Two-tier memory structure** — daily logs in `memory/daily/`, living docs in `memory/projects/`, `contacts/`, `decisions/`
@@ -188,7 +237,7 @@ All scripts respect `WORKSPACE_DIR` and `MEMORY_DIR` environment variables. Defa
 
 ## Optional: ContextGraph Plugin
 
-For graph-based context (conversation history as a semantic graph), see [contextgraph](https://github.com/rdevaul/contextgraph) by Rich DeVaul. It integrates as an OpenClaw `contextEngine` plugin alongside this embedding stack.
+For graph-based context (conversation history as a semantic graph), see **[contextgraph](https://github.com/rdevaul/contextgraph)** by Rich DeVaul. It integrates as an OpenClaw `contextEngine` plugin alongside this embedding stack.
 
 Setup notes from our deployment:
 - Install: `openclaw plugins install --link` from the plugin dir

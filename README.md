@@ -1,5 +1,7 @@
 # openclaw-memory-stack
 
+*Vibe coded with [Agent: Gaho](https://github.com/openclaw/openclaw) at the mission control of FAR.*
+
 **Semantic memory architecture for [OpenClaw](https://github.com/openclaw/openclaw).**
 
 Replaces MEMORY.md-as-everything with a two-tier structure: raw daily logs + a maintained knowledge base, searchable via local embeddings. No cloud, no API costs, no privacy tradeoffs.

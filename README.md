@@ -30,46 +30,39 @@ See `ARCHITECTURE.md` for full design rationale.
 
 This is the part that makes it real: the entire embedding pipeline runs on **your local machine**, using Apple Silicon (or any machine running Ollama).
 
-`nomic-embed-text` is a 274MB model — small enough to keep loaded in memory permanently with `keep_alive: -1`. On an M4 Mac Mini, it responds in under 10ms per query. It never unloads between heartbeats. There's no cold start.
+`nomic-embed-text` is a 274MB model — small enough to keep loaded in memory permanently with `keep_alive: -1`. At 274MB it leaves plenty of headroom alongside generation models. With keep_alive set to `-1`, it never unloads between heartbeats — no cold start when the agent goes to search.
 
 What that means in practice:
 - **Zero API cost** for memory search — no tokens, no billing, no rate limits
-- **Zero latency penalty** — local inference is faster than a round-trip to any cloud API
 - **Zero privacy exposure** — your memory files, your hardware, your network
 - **Works offline** — the agent's long-term memory functions completely air-gapped
+- **No contention with generation models** — 274MB is trivial overhead on any modern GPU or unified memory setup
 
-The LaunchAgent included in this repo ensures the model survives reboots and is warm before OpenClaw starts. It's the difference between "semantic memory" and "semantic memory that actually works every morning."
+The LaunchAgent included in this repo warms the model on boot so it's ready before OpenClaw's first heartbeat. It's the difference between "semantic memory" and "semantic memory that actually works every morning."
 
 ---
 
 ## Native OpenClaw Integration
 
-This stack is built to slot directly into OpenClaw's memory layer — no plugins, no wrappers.
+This stack plugs into OpenClaw's built-in `memory_search` tool. OpenClaw's memory layer supports local Ollama as a provider — configure it to point at your local instance and the two-tier directory structure, and searches route to the local model automatically.
 
-OpenClaw's `memory_search` tool routes to whatever `memorySearch` provider is configured. Point it at your local Ollama instance and the two-tier directory structure, and it just works:
+See the [OpenClaw docs](https://docs.openclaw.ai) for the current config schema, as field names may change between releases. The core wiring is: provider `ollama`, model `nomic-embed-text:latest`, base URL `http://127.0.0.1:11434`.
 
-```json
-{
-  "memorySearch": {
-    "provider": "ollama",
-    "model": "nomic-embed-text:latest",
-    "remote": { "baseUrl": "http://127.0.0.1:11434" }
-  }
-}
-```
-
-From that point on, every `memory_search` call the agent makes — for recall, for context, for decisions — hits the local model. The agent wakes up each session with full semantic access to everything it has ever written down.
+Every `memory_search` call the agent makes — for recall, for context, for decisions — hits the local model. No cloud hop.
 
 ---
 
-## ContextGraph: The Graph Layer
+## ContextGraph: The Context Layer
 
-For conversation-level context (not just memory files, but the *graph of interactions* — what was said, when, what connected to what), this stack pairs with [contextgraph](https://github.com/rdevaul/contextgraph) by Rich DeVaul.
+This stack pairs well with **[contextgraph](https://github.com/rdevaul/contextgraph)** by Rich DeVaul — an OpenClaw plugin for smarter context window management.
 
-ContextGraph is an OpenClaw plugin that builds a semantic graph of your conversation history. Where this stack handles *what the agent remembers*, contextgraph handles *how conversations connect*. Together they give the agent two complementary views:
+Standard LLM context is a flat sliding window: recent messages in, old messages out, unrelated topics blended together. ContextGraph replaces that with a DAG-based retrieval system. Every message gets tagged; context assembly pulls from two layers — a recency slice and a topic-matched slice — so the model sees relevant history even if it happened 500 messages ago.
 
-- **This stack:** "What do I know about X?" → searches `memory/` files by embedding
-- **ContextGraph:** "What have we talked about near X?" → traverses the interaction graph
+Where the two projects complement each other:
+- **This stack:** "What do I *remember* about X?" → searches long-term `memory/` files by embedding
+- **ContextGraph:** "What did we *talk about* near X?" → retrieves relevant conversation history by topic tag
+
+They operate at different layers and don't overlap. Running both gives the agent coherent long-term memory *and* smarter in-context recall.
 
 Setup notes from our deployment are in the `Optional: ContextGraph Plugin` section below.
 

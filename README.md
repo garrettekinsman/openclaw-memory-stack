@@ -46,7 +46,20 @@ The LaunchAgent included in this repo warms the model on boot so it's ready befo
 
 This stack plugs into OpenClaw's built-in `memory_search` tool. OpenClaw's memory layer supports local Ollama as a provider — configure it to point at your local instance and the two-tier directory structure, and searches route to the local model automatically.
 
-See the [OpenClaw docs](https://docs.openclaw.ai) for the current config schema, as field names may change between releases. The core wiring is: provider `ollama`, model `nomic-embed-text:latest`, base URL `http://127.0.0.1:11434`.
+OpenClaw's `openclaw.json` config schema for this looks like:
+
+```json
+"memorySearch": {
+  "enabled": true,
+  "provider": "ollama",
+  "remote": {
+    "baseUrl": "http://127.0.0.1:11434"
+  },
+  "model": "nomic-embed-text:latest"
+}
+```
+
+That's the live schema — verified against a running instance. The `enabled` flag is required; without it the memory tool falls back to a different provider.
 
 Every `memory_search` call the agent makes — for recall, for context, for decisions — hits the local model. No cloud hop.
 

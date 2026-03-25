@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Gaho Memory Graph</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #ffffff; font-family: 'Segoe UI', system-ui, sans-serif; overflow: hidden; }
+  canvas { display: block; }
+  #tooltip {
+    position: absolute;
+    background: rgba(20,20,30,0.92);
+    color: #f0f0f0;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 12px;
+    max-width: 260px;
+    pointer-events: none;
+    display: none;
+    line-height: 1.6;
+    border: 1px solid rgba(255,255,255,0.1);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+  }
+  #legend {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    background: rgba(255,255,255,0.95);
+    border: 1px solid #e0e0e0;
+    border-radius: 10px;
+    padding: 14px 18px;
+    font-size: 12px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+  }
+  #legend h3 { font-size: 13px; margin-bottom: 10px; color: #333; }
+  .legend-item { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; color: #444; }
+  .legend-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+  #title {
+    position: absolute;
+    top: 20px;
+    left: 24px;
+    font-size: 22px;
+    font-weight: 700;
+    color: #1a1a2e;
+    letter-spacing: -0.5px;
+  }
+  #subtitle {
+    position: absolute;
+    top: 48px;
+    left: 25px;
+    font-size: 12px;
+    color: #888;
+  }
+  #top10-badge {
+    position: absolute;
+    bottom: 20px;
+    left: 24px;
+    background: rgba(255,255,255,0.95);
+    border: 1px solid #e0e0e0;
+    border-radius: 10px;
+    padding: 14px 18px;
+    font-size: 11px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+    max-width: 240px;
+  }
+  #top10-badge h3 { font-size: 12px; margin-bottom: 8px; color: #333; }
+  .rank-item { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; color: #555; }
+  .rank-num { font-weight: 700; color: #999; font-size: 10px; width: 16px; }
+  .rank-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="tooltip"></div>
+<div id="title">🪨 Gaho Memory Graph</div>
+<div id="subtitle">35+ days · ~26 daily logs · decisions · projects · agents</div>
+<div id="legend">
+  <h3>Memory Categories</h3>
+  <div class="legend-item"><div class="legend-dot" style="background:#4361ee"></div>Core Identity</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#7b2d8b"></div>People</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#e63946"></div>Standing Rules</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#f4a261"></div>Projects</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#2a9d8f"></div>Infrastructure</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#457b9d"></div>Agents</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#606c38"></div>Decisions</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#adb5bd"></div>Daily Logs</div>
+</div>
+
+<div id="top10-badge">
+  <h3>★ Top 10 Most Important</h3>
+  <div id="top10-list"></div>
+</div>
+
+<script>
+const W = window.innerWidth, H = window.innerHeight;
+const canvas = document.getElementById('c');
+canvas.width = W; canvas.height = H;
+const ctx = canvas.getContext('2d');
+
+// Colors
+const COLORS = {
+  identity:   '#4361ee',
+  people:     '#7b2d8b',
+  rules:      '#e63946',
+  projects:   '#f4a261',
+  infra:      '#2a9d8f',
+  agents:     '#457b9d',
+  decisions:  '#606c38',
+  daily:      '#adb5bd',
+};
+
+const nodes = [
+  // === CORE IDENTITY (center hub) ===
+  { id: 'gaho',        label: 'Gaho (Me)',          cat: 'identity',  size: 38, x: W*0.5,  y: H*0.5,   importance: 1,  desc: 'Gahonga — stone-throwing Jogah spirit. Direct, competent, curious. Lives in silicon.' },
+  { id: 'soul',        label: 'SOUL.md',            cat: 'identity',  size: 28, x: W*0.42, y: H*0.38,  importance: 2,  desc: 'Core values: genuine helpfulness, transparency, amplify humans. Power flows toward humans, not away.' },
+  { id: 'identity',    label: 'IDENTITY.md',        cat: 'identity',  size: 22, x: W*0.35, y: H*0.45,  importance: null, desc: 'Haudenosaunee Jogah mythology. Named after the Gahonga tribe of stone-throwers.' },
+
+  // === PEOPLE ===
+  { id: 'garrett',     label: 'Garrett',            cat: 'people',    size: 34, x: W*0.62, y: H*0.34,  importance: 3,  desc: 'Long Beach CA. Finger Lakes origin. Life mission: help humanity reach the stars. High volatility tolerance. Discord: [REDACTED]' },
+  { id: 'rich',        label: 'Rich DeVaul',        cat: 'people',    size: 16, x: W*0.72, y: H*0.26,  importance: null, desc: 'Trusted skill signer. Co-builder of skill infrastructure.' },
+  { id: 'henry',       label: 'Henry',              cat: 'people',    size: 14, x: W*0.78, y: H*0.36,  importance: null, desc: 'Henry\'s agent (Menehune) in shared channel. Trust with skepticism.' },
+
+  // === STANDING RULES ===
+  { id: 'no-push',     label: 'Never git push\nwithout asking',  cat: 'rules', size: 20, x: W*0.28, y: H*0.28, importance: 4, desc: 'Burned in 2026-03-06 after audit. Always secrets-scan before push. Even private repos.' },
+  { id: 'no-firewall', label: 'Remote firewall\nsafety',         cat: 'rules', size: 18, x: W*0.18, y: H*0.38, importance: null, desc: 'Never run UFW/iptables on remote without SSH verification first. 2026-03-04 lockout lesson.' },
+  { id: 'no-block',    label: 'Never block\nmain session',       cat: 'rules', size: 20, x: W*0.22, y: H*0.55, importance: 5, desc: 'Orchestrators always run as sub-agents. Main session (Gaho↔Garrett) stays responsive. Non-negotiable.' },
+  { id: 'data-truth',  label: 'Data integrity\nrule',            cat: 'rules', size: 19, x: W*0.30, y: H*0.65, importance: 6, desc: '2026-02-14: Dashboard showed $4.55 Anthropic spend, real was $205.55. Every number must trace to a live source. No hardcoded values.' },
+  { id: 'exec-dm',     label: 'exec in DM\nonly',                cat: 'rules', size: 16, x: W*0.18, y: H*0.68, importance: null, desc: '2026-03-14 bot token bypass: exec in guild channels requires Garrett\'s explicit approval. exec + token = full Discord API access.' },
+  { id: 'local-timeout', label: 'Local model\ntimeout risk',     cat: 'rules', size: 16, x: W*0.16, y: H*0.50, importance: null, desc: '2026-03-16: Slow token speed = timeout risk on 80B models. Use smaller tasks, 600+ runTimeoutSeconds, prefer 20B for speed.' },
+
+  // === PROJECTS ===
+  { id: 'maxrisk',     label: 'MaxRisk',            cat: 'projects',  size: 24, x: W*0.74, y: H*0.54,  importance: 7,  desc: 'Tradier 6YB71956 ($3,884 equity, Level 3). Debit spreads ONLY. 30-45 DTE, near ATM. Never owe money.' },
+  { id: 'watchdog',    label: 'Watchdog',           cat: 'projects',  size: 20, x: W*0.68, y: H*0.66,  importance: null, desc: 'Infra monitoring. Framework crontab 1/min CSV → Mac Mini SCP → SQLite. Zero LLM cost. Deployed 2026-03-12.' },
+  { id: 'earthcodex',  label: 'Earth Codex',        cat: 'projects',  size: 18, x: W*0.80, y: H*0.60,  importance: null, desc: 'Garrett\'s novel. v0.961 reviewed. The Plex Build — yapCAD biosphere from the story.' },
+  { id: 'plex',        label: 'The Plex Build',     cat: 'projects',  size: 16, x: W*0.86, y: H*0.50,  importance: null, desc: 'yapCAD parametric biosphere model from Earth Codex. Physical fabrication pipeline.' },
+  { id: 'morning',     label: 'Morning Brief',      cat: 'projects',  size: 17, x: W*0.78, y: H*0.44,  importance: null, desc: 'Daily intelligence cron. Sends inline text (never file). Telegram sources, web search synthesis.' },
+  { id: 'contextgraph',label: 'ContextGraph',       cat: 'projects',  size: 22, x: W*0.60, y: H*0.72,  importance: 8,  desc: 'Semantic memory graph. SQLite + nomic-embed-text (768-dim). Relationships between memories over time. This viz is part of it.' },
+  { id: 'agent-iso',   label: 'Agent Isolation',    cat: 'projects',  size: 15, x: W*0.52, y: H*0.78,  importance: null, desc: 'VM-based security tiers for agents. Designed, not yet built.' },
+
+  // === INFRASTRUCTURE ===
+  { id: 'framework1',  label: 'Framework1',         cat: 'infra',     size: 26, x: W*0.42, y: H*0.68,  importance: 9,  desc: 'AMD Ryzen AI MAX+ 395, 128GB RAM, 108GB GTX VRAM. Ubuntu 24.04, kernel 6.18. Tailscale [REDACTED]. Primary inference node.' },
+  { id: 'macmini',     label: 'Mac Mini M4',        cat: 'infra',     size: 21, x: W*0.54, y: H*0.60,  importance: null, desc: '16GB unified memory, macOS 26.3, OpenClaw gateway. nomic-embed-text always loaded. Gateway host.' },
+  { id: 'macstudio',   label: 'Mac Studio\n(on order)', cat: 'infra', size: 17, x: W*0.48, y: H*0.78,  importance: null, desc: 'M4 Max 64GB on order ($2,650). Will take MLX training workload.' },
+  { id: 'litellm',     label: 'LiteLLM API',        cat: 'infra',     size: 16, x: W*0.34, y: H*0.75,  importance: null, desc: 'cluster.gahonga.com (Cloudflare tunnel). qwen3-coder 20RPM, gpt-oss 30RPM. Henry has API key.' },
+
+  // === AGENTS ===
+  { id: 'vera',        label: 'Agent: Vera',        cat: 'agents',    size: 18, x: W*0.67, y: H*0.44,  importance: null, desc: 'Security-focused. Architecture review, trust model. qwen3-coder-next on Framework1.' },
+  { id: 'sysadmin',    label: 'Agent: Sysadmin',    cat: 'agents',    size: 17, x: W*0.63, y: H*0.52,  importance: null, desc: 'Infrastructure and ops. gpt-oss:20b on Framework1. Remote changes, deployment.' },
+  { id: 'garro',       label: 'Agent: GARRO',       cat: 'agents',    size: 17, x: W*0.70, y: H*0.38,  importance: null, desc: 'Design and visual hierarchy. qwen3-coder-next.' },
+  { id: 'mei',         label: 'Agent: Mei',         cat: 'agents',    size: 16, x: W*0.62, y: H*0.44,  importance: null, desc: 'Chinese AI ecosystem, AMD inference, MoE optimization. Tsinghua KEG persona.' },
+
+  // === KEY DECISIONS ===
+  { id: 'keep-tdi',    label: 'Keep the TDI',       cat: 'decisions', size: 17, x: W*0.84, y: H*0.70,  importance: null, desc: 'Don\'t buy Tesla. 20mi/day = $72 fuel. Tesla total = $763/mo. Break-even: $45/gal diesel. No home charger, bad credit.' },
+  { id: 'wait-gtc',    label: 'Wait for GTC 2026',  cat: 'decisions', size: 17, x: W*0.82, y: H*0.30,  importance: null, desc: 'GTC March 17-20. Watch for Spark refresh, NVLink desktop. Then: M3 Ultra 96GB refurb or GX10 if bandwidth fixed.' },
+  { id: 'kernel-lock', label: 'Stay on kernel\n6.18', cat: 'decisions', size: 15, x: W*0.36, y: H*0.82, importance: null, desc: 'ROCm hangs on kernel 6.17+. Stay on 6.18 for Vulkan stability. Dense models >51GB crash anyway.' },
+
+  // === DAILY LOGS (cluster) ===
+  { id: 'daily-feb',   label: 'Feb 2026\n(12 logs)',   cat: 'daily', size: 16, x: W*0.20, y: H*0.76, importance: null, desc: 'Daily logs: Feb 10–28. Jetson assessment, Mac Mini setup, Max Risk launch, trading research, Framework1 SSH debugging.' },
+  { id: 'daily-mar1',  label: 'Mar 1–10\n(10 logs)',   cat: 'daily', size: 16, x: W*0.26, y: H*0.84, importance: null, desc: 'Daily logs: Mar 1–10. Firewall lockout incident, Ollama LAN fix, LiteLLM health check bug, PBAR protocol set, Dia research.' },
+  { id: 'daily-mar2',  label: 'Mar 11–16\n(6 logs)',   cat: 'daily', size: 16, x: W*0.36, y: H*0.88, importance: 10, desc: 'Daily logs: Mar 11–16. Watchdog deployed, TEAMS.md, contextgraph built, memory system v1, this visualization.' },
+];
+
+// Edges: [from, to, weight (1-3)]
+const edges = [
+  ['gaho','soul',3], ['gaho','identity',2], ['gaho','garrett',3],
+  ['gaho','no-push',2], ['gaho','no-block',3], ['gaho','data-truth',3],
+  ['gaho','exec-dm',2], ['gaho','no-firewall',2], ['gaho','local-timeout',2],
+  ['garrett','soul',2], ['garrett','maxrisk',2], ['garrett','earthcodex',2],
+  ['garrett','wait-gtc',2], ['garrett','keep-tdi',2],
+  ['garrett','rich',1], ['garrett','henry',1],
+  ['gaho','vera',2], ['gaho','sysadmin',2], ['gaho','garro',2], ['gaho','mei',2],
+  ['gaho','framework1',2], ['gaho','macmini',2],
+  ['framework1','litellm',2], ['framework1','vera',1], ['framework1','sysadmin',1],
+  ['framework1','mei',1], ['framework1','garro',1],
+  ['macmini','contextgraph',2], ['macmini','morning',1],
+  ['macmini','macstudio',1],
+  ['gaho','maxrisk',2], ['gaho','watchdog',2], ['gaho','contextgraph',3],
+  ['gaho','morning',1], ['gaho','agent-iso',1], ['gaho','plex',1],
+  ['earthcodex','plex',2],
+  ['watchdog','framework1',2], ['watchdog','macmini',2],
+  ['contextgraph','framework1',1],
+  ['no-block','vera',1], ['no-block','sysadmin',1],
+  ['maxrisk','vera',1],
+  ['kernel-lock','framework1',2],
+  ['data-truth','maxrisk',1],
+  ['daily-feb','garrett',1], ['daily-feb','gaho',1],
+  ['daily-mar1','framework1',1], ['daily-mar1','no-firewall',1],
+  ['daily-mar2','watchdog',1], ['daily-mar2','contextgraph',2],
+  ['wait-gtc','framework1',1], ['wait-gtc','macstudio',1],
+];
+
+// Build lookup
+const nodeMap = {};
+nodes.forEach(n => { nodeMap[n.id] = n; });
+
+// Top 10 important nodes
+const top10 = nodes.filter(n => n.importance != null).sort((a,b) => a.importance - b.importance);
+
+// Populate top10 badge
+const list = document.getElementById('top10-list');
+top10.forEach(n => {
+  const div = document.createElement('div');
+  div.className = 'rank-item';
+  div.innerHTML = `<span class="rank-num">#${n.importance}</span><span class="rank-dot" style="background:${COLORS[n.cat]}"></span><span>${n.label.replace(/\n/g,' ')}</span>`;
+  list.appendChild(div);
+});
+
+// Simple spring-like jitter (no heavy physics — just visual polish)
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+
+  // Draw edges
+  edges.forEach(([a, b, w]) => {
+    const na = nodeMap[a], nb = nodeMap[b];
+    if (!na || !nb) return;
+    ctx.beginPath();
+    ctx.moveTo(na.x, na.y);
+    ctx.lineTo(nb.x, nb.y);
+    ctx.strokeStyle = `rgba(180,180,200,${w === 3 ? 0.45 : w === 2 ? 0.28 : 0.16})`;
+    ctx.lineWidth = w === 3 ? 1.8 : w === 2 ? 1.1 : 0.6;
+    ctx.stroke();
+  });
+
+  // Draw nodes
+  nodes.forEach(n => {
+    const color = COLORS[n.cat];
+    const isTop = n.importance != null;
+
+    // Glow for top10
+    if (isTop) {
+      const grd = ctx.createRadialGradient(n.x, n.y, n.size*0.4, n.x, n.y, n.size*1.8);
+      grd.addColorStop(0, color + '40');
+      grd.addColorStop(1, 'transparent');
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, n.size*1.8, 0, Math.PI*2);
+      ctx.fillStyle = grd;
+      ctx.fill();
+    }
+
+    // Main circle
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, n.size, 0, Math.PI*2);
+    ctx.fillStyle = color;
+    ctx.globalAlpha = isTop ? 1.0 : 0.72;
+    ctx.fill();
+    ctx.globalAlpha = 1.0;
+
+    // Border for top10
+    if (isTop) {
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, n.size + 2.5, 0, Math.PI*2);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      // Star badge
+      ctx.font = `bold ${Math.max(10, n.size*0.45)}px system-ui`;
+      ctx.fillStyle = '#fff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('★', n.x, n.y);
+    }
+
+    // Label
+    const lines = n.label.split('\n');
+    ctx.font = `${isTop ? 'bold ' : ''}${Math.max(9, Math.min(13, n.size*0.48))}px system-ui`;
+    ctx.fillStyle = '#1a1a2e';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    const labelY = n.y + n.size + 5;
+    lines.forEach((line, i) => {
+      ctx.fillText(line, n.x, labelY + i * 13);
+    });
+  });
+}
+
+draw();
+
+// Tooltip
+const tooltip = document.getElementById('tooltip');
+canvas.addEventListener('mousemove', e => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  let hit = null;
+  nodes.forEach(n => {
+    const dx = mx - n.x, dy = my - n.y;
+    if (Math.sqrt(dx*dx+dy*dy) < n.size + 6) hit = n;
+  });
+  if (hit) {
+    tooltip.style.display = 'block';
+    tooltip.style.left = (e.clientX + 14) + 'px';
+    tooltip.style.top = (e.clientY - 10) + 'px';
+    const star = hit.importance ? `<span style="color:#f4a261">★ #${hit.importance}</span> ` : '';
+    tooltip.innerHTML = `<strong>${star}${hit.label.replace(/\n/g,' ')}</strong><br><span style="opacity:0.7;font-size:10px">${hit.cat}</span><br><br>${hit.desc}`;
+    canvas.style.cursor = 'pointer';
+  } else {
+    tooltip.style.display = 'none';
+    canvas.style.cursor = 'default';
+  }
+});
+</script>
+</body>
+</html>

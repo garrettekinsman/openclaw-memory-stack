@@ -121,7 +121,7 @@ The `memory-core` plugin is already loaded. It just needs working embeddings. Tw
 
 ### Update plan
 ```bash
-cd /Users/garrett/.openclaw/workspace/projects
+cd ~/.openclaw/workspace/projects
 git clone https://github.com/rdevaul/contextgraph.git contextgraph-graph  # avoid name collision
 cd contextgraph-graph
 pip install -r requirements.txt
